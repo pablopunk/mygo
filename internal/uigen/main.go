@@ -385,6 +385,7 @@ var inputQueries = map[string]bool{
 	"Element.Shortcut":        true,
 	"Element.OverlayShortcut": true,
 	"Context.Shortcut":        true,
+	"Context.ShortcutPress":   true,
 	"ListState.Shortcut":      true,
 }
 

@@ -288,7 +288,7 @@ type engine struct {
 	// shortcuts that frame built take in the next one; unrouted, those
 	// the frame being built gave no shortcut, or gave one the view no
 	// longer asks for (routeKeys, settleKeys).
-	keys, retried []keyEvent
+	keys, retried []pressedKey
 	unrouted      []shortcutReg
 	menu          menuState
 	// windowFocused tells that the window has the keyboard focus, which
@@ -484,11 +484,21 @@ type shortcutReg struct {
 	// retried marks a key delivered, or left unrouted, in the frame after
 	// the one it came to (settleKeys): it is not retried again.
 	retried bool
+	// repeat marks a key delivered as the auto-repeat of a key held down,
+	// which ShortcutPress does not count as a press.
+	repeat bool
 }
 
 type keyEvent struct {
 	mods Modifiers
 	key  Key
+}
+
+// pressedKey is a key pressed for the shortcuts; repeat marks the
+// auto-repeat of a key held down.
+type pressedKey struct {
+	keyEvent
+	repeat bool
 }
 
 func newRuntime(view func(*context), h host) *engine {

@@ -508,6 +508,20 @@ func (_handle *Context) Shortcut(mods Modifiers, key Key) bool {
 	return _ctx.Shortcut(mods, key)
 }
 
+// ShortcutPress is Shortcut for a key pressed anew: the auto-repeat of a
+// key held down reports false, and goes nowhere else. A shortcut that
+// must act once per press, as one that approves or deletes, reads it, so
+// that holding the key never acts again on what the first press showed
+// next; one that steps, as Down through a list, reads Shortcut.
+func (_handle *Context) ShortcutPress(mods Modifiers, key Key) bool {
+	_ctx := _handle.build()
+	if _ctx == nil {
+		return false
+	}
+	_ctx.rt.applyInputs()
+	return _ctx.ShortcutPress(mods, key)
+}
+
 // Size returns the size of the window's content in DIPs.
 func (_handle *Context) Size() (float32, float32) {
 	_ctx := _handle.build()

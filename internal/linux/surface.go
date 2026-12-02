@@ -185,7 +185,11 @@ type surface struct {
 	lastKey ptr
 	// pressing is the key press being handled, which the Tab moving the
 	// focus to a web view passes on to it (TabInto).
-	pressing     ptr
+	pressing ptr
+	// held are the hardware keycodes pressed and not released yet: GDK
+	// sends the auto-repeat of a key held down as presses without
+	// releases (SurfaceEvent.Repeat).
+	held         map[uint16]bool
 	lastPointer  ptr
 	clicks       platform.ClickCounter
 	dragContext  ptr
@@ -758,6 +762,24 @@ func keyvalKey(keyval uint32) platform.Key {
 	return platform.KeyUnknown
 }
 
+// pressRepeats records a key press or release by its hardware keycode and
+// reports whether a press is the auto-repeat of a key already down.
+func (s *surface) pressRepeats(event ptr, pressed bool) bool {
+	code := field[uint16](event, 48)
+	if !pressed {
+		delete(s.held, code)
+		return false
+	}
+	if s.held[code] {
+		return true
+	}
+	if s.held == nil {
+		s.held = map[uint16]bool{}
+	}
+	s.held[code] = true
+	return false
+}
+
 // eventPhysicalKey reads GdkEventKey.hardware_keycode on the supported
 // 64-bit GTK ABI. X11 and Wayland expose the evdev code plus 8 here.
 func eventPhysicalKey(event ptr) platform.Key {
@@ -1018,7 +1040,9 @@ func initSurfaceCallbacks() {
 		kind := platform.KeyPressed
 		if field[int32](event, 0) == 9 { // GDK_KEY_RELEASE
 			kind = platform.KeyReleased
-		} else {
+		}
+		repeat := s.pressRepeats(event, kind == platform.KeyPressed)
+		if kind == platform.KeyPressed {
 			s.clientComposition.Reset()
 			if s.lastKey != 0 {
 				gdkEventFree(s.lastKey)
@@ -1064,7 +1088,7 @@ func initSurfaceCallbacks() {
 			s.pressing = event
 			defer func() { s.pressing = 0 }()
 		}
-		s.send(platform.SurfaceEvent{Kind: kind, Key: k, PhysicalKey: physical, Mods: mods})
+		s.send(platform.SurfaceEvent{Kind: kind, Key: k, PhysicalKey: physical, Mods: mods, Repeat: repeat})
 		return true
 	})
 	cbSurfaceFocusIn = purego.NewCallback(func(widget, event, data ptr) bool {
@@ -1078,6 +1102,7 @@ func initSurfaceCallbacks() {
 	})
 	cbSurfaceFocusOut = purego.NewCallback(func(widget, event, data ptr) bool {
 		if s := b().surfaceOf(data); s != nil {
+			clear(s.held) // their releases go to the window with the focus
 			gtkIMContextFocusOut(s.im)
 			s.send(platform.SurfaceEvent{Kind: platform.SurfaceBlur})
 		}

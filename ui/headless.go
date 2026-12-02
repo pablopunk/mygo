@@ -705,6 +705,13 @@ func (t *Tester) Key(mods Modifiers, key Key) {
 	t.send(platform.SurfaceEvent{Kind: platform.KeyReleased, Key: platform.Key(key), Mods: platform.Modifiers(mods)})
 }
 
+// KeyRepeat sends the auto-repeat of a key held down with modifiers: a
+// key down marked Repeat, as a backend sends while the key stays down,
+// without a release.
+func (t *Tester) KeyRepeat(mods Modifiers, key Key) {
+	t.send(platform.SurfaceEvent{Kind: platform.KeyPressed, Key: platform.Key(key), Mods: platform.Modifiers(mods), Repeat: true})
+}
+
 // KeyDown presses a key and holds it, as a player holds a key that walks,
 // until KeyUp.
 func (t *Tester) KeyDown(key Key) {

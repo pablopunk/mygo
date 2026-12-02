@@ -785,7 +785,7 @@ func (rt *engine) keyDownPhysical(mods Modifiers, key, physical Key, repeat bool
 	if !rt.claimed(k) && rt.scrollKey(mods, key) {
 		return false
 	}
-	rt.keys = append(rt.keys, k)
+	rt.keys = append(rt.keys, pressedKey{k, repeat})
 	rt.requestFrame()
 	return false
 }
@@ -885,9 +885,9 @@ func (rt *engine) routeKeys() {
 		return
 	}
 	chain := rt.focusChain()
-	route := func(k keyEvent, retried bool) bool {
-		r := shortcutReg{mods: k.mods, key: k.key, retried: retried}
-		if target, found := routeKey(rt.regs, chain, k); found {
+	route := func(k pressedKey, retried bool) bool {
+		r := shortcutReg{mods: k.mods, key: k.key, retried: retried, repeat: k.repeat}
+		if target, found := routeKey(rt.regs, chain, k.keyEvent); found {
 			if slices.ContainsFunc(rt.delivered, func(d shortcutReg) bool { return d.id == target }) {
 				return false
 			}
@@ -899,7 +899,7 @@ func (rt *engine) routeKeys() {
 		return true
 	}
 	// Keys retried came before those pressed since.
-	var later []keyEvent
+	var later []pressedKey
 	for i, k := range rt.retried {
 		if !route(k, true) {
 			later = append(later, rt.retried[i:]...)
@@ -961,7 +961,7 @@ func (rt *engine) settleKeys() {
 	for _, r := range rt.unrouted {
 		k := keyEvent{r.mods, r.key}
 		if _, found := routeKey(rt.nextRegs, chain, k); found && !r.retried {
-			rt.retried = append(rt.retried, k) // runFrame asks for the frame
+			rt.retried = append(rt.retried, pressedKey{k, r.repeat}) // runFrame asks for the frame
 		} else if !found && k == (keyEvent{0, KeyEscape}) {
 			rt.host.escape()
 		}
@@ -972,15 +972,22 @@ func (rt *engine) settleKeys() {
 // shortcut registers that element id (0 for the window) handles mods+key
 // and reports whether such a key was delivered to it.
 func (rt *engine) shortcut(id uint64, mods Modifiers, key Key) bool {
+	_, delivered := rt.takeShortcut(id, mods, key)
+	return delivered
+}
+
+// takeShortcut is shortcut that also returns the key delivered, whose
+// repeat tells a press from the auto-repeat of a key held down.
+func (rt *engine) takeShortcut(id uint64, mods Modifiers, key Key) (shortcutReg, bool) {
 	rt.nextRegs = append(rt.nextRegs, shortcutReg{id: id, mods: mods, key: key})
 	for i, d := range rt.delivered {
 		if d.id == id && d.mods == mods && d.key == key {
 			rt.delivered = append(rt.delivered[:i], rt.delivered[i+1:]...)
 			rt.consumed = true
-			return true
+			return d, true
 		}
 	}
-	return false
+	return shortcutReg{}, false
 }
 
 func (rt *engine) editEvent(ev editEvent) {
@@ -1052,7 +1059,7 @@ func (rt *engine) commandKey(ev editEvent, ed *editor) bool {
 	if runtime.GOOS != "darwin" || ev.kind != editCommand || !ok || ed != nil && ed.wants(k) {
 		return false
 	}
-	rt.keys = append(rt.keys, k)
+	rt.keys = append(rt.keys, pressedKey{keyEvent: k})
 	rt.requestFrame()
 	return true
 }

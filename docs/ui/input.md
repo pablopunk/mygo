@@ -161,6 +161,12 @@ if c.Shortcut(ui.Cmd, ui.KeyS) {
 }
 ```
 
+A key held down repeats, and `Shortcut` sees every repeat, as Down steps
+through a list. `c.ShortcutPress` sees only a key pressed anew, so a
+shortcut that must act once per press, as one that approves or deletes,
+never acts again on what its first press showed next while the key stays
+down.
+
 `ui.Cmd` is Command on macOS and Ctrl elsewhere. `ui.KeyBack` and
 `ui.KeyForward` are the back and forward buttons of a mouse and the keys of
 keyboards that have them, which a [router](navigation.md) takes. Shortcuts

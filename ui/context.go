@@ -540,6 +540,19 @@ func (c *context) Shortcut(mods Modifiers, key Key) bool {
 	return c.rt.shortcut(0, mods, key)
 }
 
+// ShortcutPress is Shortcut for a key pressed anew: the auto-repeat of a
+// key held down reports false, and goes nowhere else. A shortcut that
+// must act once per press, as one that approves or deletes, reads it, so
+// that holding the key never acts again on what the first press showed
+// next; one that steps, as Down through a list, reads Shortcut.
+func (c *context) ShortcutPress(mods Modifiers, key Key) bool {
+	if !c.insideModal() || c.inert {
+		return false
+	}
+	d, delivered := c.rt.takeShortcut(0, mods, key)
+	return delivered && !d.repeat
+}
+
 // Local returns state of type T that element e keeps from frame to frame,
 // keyed by key among its states; init creates it the first time. Custom
 // widgets keep what they need with it, on the element they create.
