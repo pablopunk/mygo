@@ -547,7 +547,7 @@ func (rt *engine) menuChosen(p *shownMenu, id int) {
 func (rt *engine) menuCommand(id uint64, name string) {
 	if s := rt.states[id]; s != nil && s.editor != nil {
 		if !rt.textSelectionCommand(s, name) {
-			s.editor.queue = append(s.editor.queue, editEvent{kind: editCommand, text: name})
+			s.editor.enqueue(editEvent{kind: editCommand, text: name})
 		}
 		rt.blinkStart = rt.now()
 	}

@@ -617,7 +617,7 @@ func (rt *engine) accessAction(ev platform.SurfaceEvent) {
 			return
 		}
 		rt.focusOn(s)
-		s.editor.queue = append(s.editor.queue, editEvent{kind: editCommand, text: "selectAll"}, editEvent{kind: editInsert, text: ev.Text})
+		s.editor.enqueue(editEvent{kind: editCommand, text: "selectAll"}, editEvent{kind: editInsert, text: ev.Text})
 	case platform.AccessInsertText:
 		if s.textClient != nil && (s.editor == nil || s.flags&flagEditable == 0) {
 			rt.focusOn(s)
@@ -628,7 +628,7 @@ func (rt *engine) accessAction(ev platform.SurfaceEvent) {
 			return
 		}
 		rt.focusOn(s)
-		s.editor.queue = append(s.editor.queue, editEvent{kind: editInsert, text: ev.Text})
+		s.editor.enqueue(editEvent{kind: editInsert, text: ev.Text})
 	}
 	rt.requestFrame()
 }

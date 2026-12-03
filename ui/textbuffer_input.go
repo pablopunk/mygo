@@ -68,22 +68,28 @@ func (ed *editor) syncBuffer() bool {
 	return true
 }
 
-// adoptDocument is the one step every input passes through before it is
-// queued or applied, keys, text, edit commands and IME alike: a buffer the
-// program wrote since is loaded, with the selection SetSelecting asked for,
-// and the layout the keys move through is shaped for the new text.
+// adoptDocument loads a buffer the program wrote since, with the selection
+// SetSelecting asked for, and gets the layouts caret moves read in step with
+// the new text: a single line's layout is reshaped, a text area's height
+// index is reset at its current params, and its paragraphs are laid out
+// lazily, as after any edit.
 func (ed *editor) adoptDocument() {
-	if ed.syncBuffer() {
-		ed.refreshLayout()
+	if !ed.syncBuffer() {
+		return
+	}
+	ed.refreshLayout()
+	if a := ed.area; a != nil {
+		a.sync(&ed.buf, a.params)
 	}
 }
 
-// adoptFocusedDocument has the focused input adopt its buffer before the
-// event reaches it.
-func (rt *engine) adoptFocusedDocument() {
-	if s := rt.states[rt.focused]; s != nil && s.editor != nil {
-		s.editor.adoptDocument()
-	}
+// enqueue is where every edit reaches the editor's queue, from keys, edit
+// commands, menus and assistive technology alike. It first adopts a newer
+// buffer, so a queued edit always targets the text the program last wrote
+// and a later load can never meet an edit made against an older version.
+func (ed *editor) enqueue(events ...editEvent) {
+	ed.adoptDocument()
+	ed.queue = append(ed.queue, events...)
 }
 
 func bufferInputBase(c *context, value *TextBuffer, multiline bool) *node {
@@ -108,7 +114,7 @@ func bufferInputBase(c *context, value *TextBuffer, multiline bool) *node {
 		}
 	}
 	ed := st.editor
-	ed.syncBuffer()
+	ed.adoptDocument()
 	ed.multiline = multiline
 	if multiline && ed.area == nil {
 		ed.area = &area{reveal: true}

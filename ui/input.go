@@ -18,7 +18,6 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 	if ev.Kind != platform.SurfaceFrame {
 		// Whatever the event changes, the next frame builds anew.
 		rt.redraw = false
-		rt.adoptFocusedDocument()
 	}
 	switch ev.Kind {
 	case platform.SurfaceFrame, platform.SurfaceResize, platform.SurfaceShown:
@@ -733,7 +732,7 @@ func (rt *engine) keyDownPhysical(mods Modifiers, key, physical Key, repeat bool
 			rt.requestFrame()
 			return false
 		}
-		s.editor.queue = append(s.editor.queue, editEvent{kind: editKey, mods: mods, key: key})
+		s.editor.enqueue(editEvent{kind: editKey, mods: mods, key: key})
 		rt.blinkStart = rt.now()
 		rt.requestFrame()
 		// Taken: the menu item of the key, as Edit › Paste's Ctrl+V on
@@ -1039,7 +1038,7 @@ func (rt *engine) editEvent(ev editEvent) {
 		rt.requestFrame()
 		return
 	}
-	s.editor.queue = append(s.editor.queue, ev)
+	s.editor.enqueue(ev)
 	rt.blinkStart = rt.now()
 	rt.requestFrame()
 }

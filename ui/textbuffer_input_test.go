@@ -235,3 +235,78 @@ func TestBufferPasteAfterSetSelectingIsApplied(t *testing.T) {
 		t.Fatal("paste after SetSelecting", b.String())
 	}
 }
+
+// TestBufferKeyCallbackSetSelectingThenEditingKey: an OnTextKey callback that
+// writes the buffer and lets the key go on has the key edit the new text.
+func TestBufferKeyCallbackSetSelectingThenEditingKey(t *testing.T) {
+	b := NewTextBuffer("a")
+	done := false
+	tt := coreNewTester(func(c *context) {
+		bufferInputBase(c, b, false).Fill().AutoFocus().OnTextKey(func(k TextKey) bool {
+			if k.Key == KeyBackspace && !done {
+				done = true
+				b.SetSelecting("hello", 5, 5)
+			}
+			return false
+		})
+	}, 400, 140)
+	defer tt.rt.close()
+	tt.Frame()
+	tt.Key(0, KeyBackspace)
+	if b.String() != "hell" {
+		t.Fatal("Backspace after a key callback's SetSelecting", b.String())
+	}
+}
+
+// TestBufferContextMenuPasteAfterSetSelecting: Paste chosen from the text's
+// own menu after a program's write pastes into the new text.
+func TestBufferContextMenuPasteAfterSetSelecting(t *testing.T) {
+	b := NewTextBuffer("")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.SetClipboard(" now")
+	tt.Frame()
+	tt.Key(0, KeyContextMenu)
+	b.SetSelecting("quit Notes", 10, 10)
+	if err := tt.ChooseMenuItem("Paste"); err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != "quit Notes now" {
+		t.Fatal("context menu Paste after SetSelecting", b.String())
+	}
+}
+
+// TestBufferAreaGrownByTheProgramTakesArrowsThroughTheNewLines: a text area
+// whose buffer grows before a frame moves Down through the new paragraphs.
+func TestBufferAreaGrownByTheProgramTakesArrowsThroughTheNewLines(t *testing.T) {
+	b := NewTextBuffer("a")
+	tt := bufferTester(b, true)
+	defer tt.rt.close()
+	tt.Frame()
+	tt.Batch(func() {
+		b.SetSelecting("a\nb\nc", 0, 0)
+		tt.Key(0, KeyDown)
+		tt.Type("X")
+	})
+	if b.String() != "a\nXb\nc" {
+		t.Fatalf("Down then X after growing %q", b.String())
+	}
+}
+
+// TestBufferAreaShrunkByTheProgramTakesAClickAtAnOldLine: a click where a
+// paragraph the program removed used to be lands in the text that remains.
+func TestBufferAreaShrunkByTheProgramTakesAClickAtAnOldLine(t *testing.T) {
+	b := NewTextBuffer("a\nb\nc\nd\ne")
+	tt := bufferTester(b, true)
+	defer tt.rt.close()
+	tt.Frame()
+	tt.Batch(func() {
+		b.SetSelecting("a", 1, 1)
+		tt.Key(0, KeyEnd)
+		tt.ClickAt(20, 120)
+		tt.Type("Z")
+	})
+	if got := b.String(); got != "aZ" && got != "Za" {
+		t.Fatalf("a click at an old line after shrinking left %q", got)
+	}
+}
