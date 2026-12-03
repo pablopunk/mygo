@@ -732,6 +732,11 @@ func (rt *engine) keyDownPhysical(mods Modifiers, key, physical Key, repeat bool
 			rt.requestFrame()
 			return false
 		}
+		if s.editor.document != nil {
+			// A buffer the program changed since: the key edits the new
+			// text, at the selection it was set with, not the old one.
+			s.editor.syncBuffer()
+		}
 		s.editor.queue = append(s.editor.queue, editEvent{kind: editKey, mods: mods, key: key})
 		rt.blinkStart = rt.now()
 		rt.requestFrame()

@@ -81,8 +81,11 @@ func bufferInputBase(c *context, value *TextBuffer, multiline bool) *node {
 	if st.editor == nil || st.editor.document != value {
 		st.editor = newEditor(c.rt.now)
 		st.editor.document = value
-		st.editor.loadBuffer(value.Snapshot())
-		st.editor.caret, st.editor.anchor = st.editor.buf.n, st.editor.buf.n
+		snapshot := value.Snapshot()
+		st.editor.loadBuffer(snapshot)
+		if _, _, requested := value.selectionFor(snapshot.version); !requested {
+			st.editor.caret, st.editor.anchor = st.editor.buf.n, st.editor.buf.n
+		}
 	}
 	ed := st.editor
 	ed.syncBuffer()

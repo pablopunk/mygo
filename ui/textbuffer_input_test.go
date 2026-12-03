@@ -154,3 +154,49 @@ func TestBufferSetSelectingPlacesTheCaretBeforeTheNextKey(t *testing.T) {
 		t.Fatal("typing after SetSelecting at the start", b.String())
 	}
 }
+
+// TestBufferSetSelectingHoldsOnFirstMount: an input made for a buffer that
+// already asks for a selection takes it, not the end caret.
+func TestBufferSetSelectingHoldsOnFirstMount(t *testing.T) {
+	b := NewTextBuffer("")
+	b.SetSelecting("hello", 0, 0)
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.Type("X")
+	if b.String() != "Xhello" {
+		t.Fatal("typing on a first mount after SetSelecting", b.String())
+	}
+}
+
+// TestBufferEditingKeyAfterSetSelectingEditsTheNewText: an editing key, as
+// Backspace, that comes right after SetSelecting and before any frame edits
+// the new text at its selection; the buffer's load does not drop it.
+func TestBufferEditingKeyAfterSetSelectingEditsTheNewText(t *testing.T) {
+	b := NewTextBuffer("")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.Frame()
+	b.SetSelecting("hello", 5, 5)
+	tt.Key(0, KeyBackspace)
+	if b.String() != "hell" {
+		t.Fatal("Backspace after SetSelecting", b.String())
+	}
+}
+
+// TestBufferKeysBatchedAfterSetSelectingEditTheNewText: a host write and the
+// keys behind it, with no frame between them, edit the new text in order.
+func TestBufferKeysBatchedAfterSetSelectingEditTheNewText(t *testing.T) {
+	b := NewTextBuffer("draft")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.Frame()
+	tt.Batch(func() {
+		b.SetSelecting("quit Notes", 10, 10)
+		tt.Type(" now")
+		tt.Key(0, KeyBackspace)
+		tt.Type("w!")
+	})
+	if b.String() != "quit Notes now!" {
+		t.Fatal("batched keys after SetSelecting", b.String())
+	}
+}

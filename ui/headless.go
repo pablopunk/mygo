@@ -235,6 +235,9 @@ type Tester struct {
 	// that of the last frame.
 	now     time.Time
 	frameAt time.Time
+	// batching counts the Batch calls running: their events settle once,
+	// after the last.
+	batching int
 }
 
 // NewTester starts testing view in a window of width×height DIPs. Two
@@ -365,7 +368,23 @@ func (t *Tester) send(ev platform.SurfaceEvent) {
 		ev.Clicks = t.clicks.Press(ev.Button, ev.X, ev.Y, uint32(t.now.UnixMilli()), platform.DefaultDoubleClick)
 	}
 	t.rt.event(ev)
-	t.settle()
+	if t.batching == 0 {
+		t.settle()
+	}
+}
+
+// Batch sends the events fn sends without a frame between them, as a
+// backend delivers keys typed faster than frames are drawn, then settles
+// once: a key and the text after it reach the app before any render.
+func (t *Tester) Batch(fn func()) {
+	t.batching++
+	defer func() {
+		t.batching--
+		if t.batching == 0 {
+			t.settle()
+		}
+	}()
+	fn()
 }
 
 // SetSize resizes the window.
