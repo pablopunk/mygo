@@ -310,3 +310,40 @@ func TestBufferAreaShrunkByTheProgramTakesAClickAtAnOldLine(t *testing.T) {
 		t.Fatalf("a click at an old line after shrinking left %q", got)
 	}
 }
+
+// TestBufferClickAfterSetSelectingPlacesTheCaret: a click that is the first
+// event after a program's write puts the caret where it lands in the new
+// text, and the program's selection does not take it back.
+func TestBufferClickAfterSetSelectingPlacesTheCaret(t *testing.T) {
+	b := NewTextBuffer("")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.Frame()
+	tt.Batch(func() {
+		b.SetSelecting("hello", 5, 5)
+		tt.ClickAt(1, 70)
+		tt.Type("X")
+	})
+	if b.String() != "Xhello" {
+		t.Fatal("typing after a click at the start", b.String())
+	}
+}
+
+// TestBufferAccessSelectionAfterSetSelectingPlacesTheCaret: assistive
+// technology's selection, as the first event after a program's write, is of
+// the new text and holds for the text typed next.
+func TestBufferAccessSelectionAfterSetSelectingPlacesTheCaret(t *testing.T) {
+	b := NewTextBuffer("")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.send(platform.SurfaceEvent{Kind: platform.AccessibilityOn})
+	field := accessNode(t, tt.h.access, platform.RoleTextField, "")
+	tt.Batch(func() {
+		b.SetSelecting("hello", 5, 5)
+		tt.send(platform.SurfaceEvent{Kind: platform.AccessAction, ID: field.ID, Action: platform.AccessSelectText, From: 2, To: 2})
+		tt.Type("X")
+	})
+	if b.String() != "heXllo" {
+		t.Fatal("typing after an accessibility selection", b.String())
+	}
+}

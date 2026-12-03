@@ -596,6 +596,8 @@ func (rt *engine) accessAction(ev platform.SurfaceEvent) {
 		}
 	case platform.AccessSelectText:
 		if ed := s.editor; ed != nil && s.flags&flagEditable != 0 {
+			// The selection is of the text the program last wrote.
+			ed.adoptDocument()
 			n := ed.buf.n
 			ed.editorSelection = editorSelection{anchor: max(0, min(ev.From, n)), caret: max(0, min(ev.To, n))}
 			if ed.area != nil {

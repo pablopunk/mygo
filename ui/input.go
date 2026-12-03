@@ -386,6 +386,9 @@ func (rt *engine) pointerDown(x, y float32, button int, mods Modifiers, clicks i
 		return
 	}
 	if target.editor != nil {
+		// The press hit-tests the text the program last wrote, not the text
+		// the last frame drew.
+		target.editor.adoptDocument()
 		target.editor.pressMods = mods
 		target.editor.press(target.pressX, target.pressY, clicks, button)
 	}
