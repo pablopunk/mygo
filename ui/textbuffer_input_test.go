@@ -134,3 +134,23 @@ func TestBufferInputBindingSwapAndStringCompatibility(t *testing.T) {
 		t.Fatal("binding swap changed the other document")
 	}
 }
+
+// TestBufferSetSelectingPlacesTheCaretBeforeTheNextKey: a program puts text in
+// for the user to continue, and a key typed before any frame edits it at the
+// selection the program chose, not at the caret the old text had.
+func TestBufferSetSelectingPlacesTheCaretBeforeTheNextKey(t *testing.T) {
+	b := NewTextBuffer("")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.Frame()
+	b.SetSelecting("quit Notes", 10, 10)
+	tt.Type(" now")
+	if b.String() != "quit Notes now" {
+		t.Fatal("typing after SetSelecting", b.String())
+	}
+	b.SetSelecting("quit Slack", 0, 0)
+	tt.Type("!")
+	if b.String() != "!quit Slack" {
+		t.Fatal("typing after SetSelecting at the start", b.String())
+	}
+}

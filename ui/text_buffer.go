@@ -17,6 +17,15 @@ type TextBuffer struct {
 	mu      sync.RWMutex
 	root    *rope.Node
 	version uint64
+	// selection is what SetSelecting asked an input to select when it takes
+	// the version it wrote; any later write replaces that version.
+	selection bufferSelection
+}
+
+// bufferSelection is a selection a program set with the text it goes with.
+type bufferSelection struct {
+	version    uint64
+	start, end int
 }
 
 // TextSnapshot is an immutable, inexpensive view of a buffer. It shares
@@ -55,6 +64,31 @@ func (b *TextBuffer) WriteTo(w io.Writer) (int64, error) { return b.Snapshot().W
 
 // Set replaces the document. Existing snapshots retain their own version.
 func (b *TextBuffer) Set(s string) { b.Restore(TextSnapshot{root: rope.Build(s)}) }
+
+// SetSelecting replaces the document as Set does, and has each input editing
+// the buffer select the runes from start to end as it takes this text, before
+// it applies another key: a key typed after it, even one already queued,
+// edits the new text at that selection. A search field that puts a query in
+// for the user to continue selects its end. The offsets are clamped to the
+// text; equal offsets put the caret there.
+func (b *TextBuffer) SetSelecting(s string, start, end int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.root = rope.Build(s)
+	b.version++
+	b.selection = bufferSelection{version: b.version, start: start, end: end}
+}
+
+// selectionFor returns the selection SetSelecting set with version, if the
+// version is the one it wrote.
+func (b *TextBuffer) selectionFor(version uint64) (start, end int, ok bool) {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.selection.version == 0 || b.selection.version != version {
+		return 0, 0, false
+	}
+	return b.selection.start, b.selection.end, true
+}
 
 // Restore adopts a snapshot in constant time and advances the version.
 func (b *TextBuffer) Restore(s TextSnapshot) {

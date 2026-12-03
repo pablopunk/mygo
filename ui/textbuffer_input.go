@@ -43,6 +43,12 @@ func (ed *editor) loadBuffer(s TextSnapshot) {
 	ed.published = s
 	ed.caret = min(ed.caret, ed.buf.n)
 	ed.anchor = min(ed.anchor, ed.buf.n)
+	if ed.document != nil {
+		if start, end, ok := ed.document.selectionFor(s.version); ok {
+			ed.anchor, ed.caret = min(max(start, 0), ed.buf.n), min(max(end, 0), ed.buf.n)
+			ed.hasDesired = false
+		}
+	}
 	ed.visualSelection, ed.selected = false, nil
 	ed.coalesce = false
 	if ed.area != nil {
