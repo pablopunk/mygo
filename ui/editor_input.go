@@ -60,9 +60,7 @@ func (w *widgetTextInput) publish() {
 // Drain the widget's queue before queries too, so every callback sees the
 // latest selection. Reentrant native queries must not process it twice.
 func (w *widgetTextInput) prepare() {
-	if w.ed.document != nil {
-		w.ed.syncBuffer()
-	}
+	w.ed.adoptDocument()
 	if w.processing || len(w.ed.queue) == 0 {
 		return
 	}
@@ -257,7 +255,13 @@ func (w *widgetTextInput) UnmarkText() {
 }
 
 func (w *widgetTextInput) layout() *text.Layout {
-	ed := w.ed
+	w.ed.refreshLayout()
+	return w.ed.layout
+}
+
+// refreshLayout reshapes a single-line input's layout when its text changed
+// since the last frame laid it out, so caret moves read the text as it is.
+func (ed *editor) refreshLayout() {
 	if ed.layout != nil && (ed.layoutVersion != ed.buf.version || ed.layoutCompose != ed.compose || ed.layoutPassword != ed.password || ed.layoutGeneration != textSystem().Generation()) {
 		params := ed.layout.Params
 		params.Text = ed.displayText()
@@ -267,7 +271,6 @@ func (w *widgetTextInput) layout() *text.Layout {
 		}
 		ed.shapeInput(params)
 	}
-	return ed.layout
 }
 
 func (w *widgetTextInput) BoundsForRange(r TextInputRange) (Rect, TextInputRange, bool) {

@@ -18,6 +18,7 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 	if ev.Kind != platform.SurfaceFrame {
 		// Whatever the event changes, the next frame builds anew.
 		rt.redraw = false
+		rt.adoptFocusedDocument()
 	}
 	switch ev.Kind {
 	case platform.SurfaceFrame, platform.SurfaceResize, platform.SurfaceShown:
@@ -731,11 +732,6 @@ func (rt *engine) keyDownPhysical(mods Modifiers, key, physical Key, repeat bool
 		if rt.textSelectionKey(s, k) {
 			rt.requestFrame()
 			return false
-		}
-		if s.editor.document != nil {
-			// A buffer the program changed since: the key edits the new
-			// text, at the selection it was set with, not the old one.
-			s.editor.syncBuffer()
 		}
 		s.editor.queue = append(s.editor.queue, editEvent{kind: editKey, mods: mods, key: key})
 		rt.blinkStart = rt.now()

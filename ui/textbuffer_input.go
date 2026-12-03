@@ -56,13 +56,33 @@ func (ed *editor) loadBuffer(s TextSnapshot) {
 	}
 }
 
-func (ed *editor) syncBuffer() {
+func (ed *editor) syncBuffer() bool {
 	if ed.document == nil {
-		return
+		return false
 	}
 	snapshot := ed.document.Snapshot()
-	if snapshot != ed.published {
-		ed.loadBuffer(snapshot)
+	if snapshot == ed.published {
+		return false
+	}
+	ed.loadBuffer(snapshot)
+	return true
+}
+
+// adoptDocument is the one step every input passes through before it is
+// queued or applied, keys, text, edit commands and IME alike: a buffer the
+// program wrote since is loaded, with the selection SetSelecting asked for,
+// and the layout the keys move through is shaped for the new text.
+func (ed *editor) adoptDocument() {
+	if ed.syncBuffer() {
+		ed.refreshLayout()
+	}
+}
+
+// adoptFocusedDocument has the focused input adopt its buffer before the
+// event reaches it.
+func (rt *engine) adoptFocusedDocument() {
+	if s := rt.states[rt.focused]; s != nil && s.editor != nil {
+		s.editor.adoptDocument()
 	}
 }
 

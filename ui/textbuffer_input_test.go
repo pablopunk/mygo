@@ -184,7 +184,8 @@ func TestBufferEditingKeyAfterSetSelectingEditsTheNewText(t *testing.T) {
 }
 
 // TestBufferKeysBatchedAfterSetSelectingEditTheNewText: a host write and the
-// keys behind it, with no frame between them, edit the new text in order.
+// keys behind it, an editing key first, with no frame between them, edit the
+// new text in order.
 func TestBufferKeysBatchedAfterSetSelectingEditTheNewText(t *testing.T) {
 	b := NewTextBuffer("draft")
 	tt := bufferTester(b, false)
@@ -192,11 +193,45 @@ func TestBufferKeysBatchedAfterSetSelectingEditTheNewText(t *testing.T) {
 	tt.Frame()
 	tt.Batch(func() {
 		b.SetSelecting("quit Notes", 10, 10)
-		tt.Type(" now")
 		tt.Key(0, KeyBackspace)
-		tt.Type("w!")
+		tt.Type("s now")
 	})
-	if b.String() != "quit Notes now!" {
+	if b.String() != "quit Notes now" {
 		t.Fatal("batched keys after SetSelecting", b.String())
+	}
+}
+
+// TestBufferArrowAfterSetSelectingMovesThroughTheNewText: an arrow right
+// after a host write moves through the new text, not the layout of the text
+// the last frame drew.
+func TestBufferArrowAfterSetSelectingMovesThroughTheNewText(t *testing.T) {
+	b := NewTextBuffer("a")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.Frame()
+	tt.Batch(func() {
+		b.SetSelecting("hello", 5, 5)
+		tt.Key(0, KeyLeft)
+		tt.Type("X")
+	})
+	if b.String() != "hellXo" {
+		t.Fatal("Left then X after SetSelecting", b.String())
+	}
+}
+
+// TestBufferPasteAfterSetSelectingIsApplied: an Edit menu Paste right after a
+// host write pastes into the new text rather than being dropped by its load.
+func TestBufferPasteAfterSetSelectingIsApplied(t *testing.T) {
+	b := NewTextBuffer("")
+	tt := bufferTester(b, false)
+	defer tt.rt.close()
+	tt.SetClipboard(" now")
+	tt.Frame()
+	tt.Batch(func() {
+		b.SetSelecting("quit Notes", 10, 10)
+		tt.Command("paste")
+	})
+	if b.String() != "quit Notes now" {
+		t.Fatal("paste after SetSelecting", b.String())
 	}
 }
