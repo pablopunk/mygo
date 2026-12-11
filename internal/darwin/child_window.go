@@ -69,7 +69,7 @@ func (w *window) showAboveParent(key bool) {
 		// over the active app's, as the editor the user types in.
 		send(w.win, "orderFront:", 0)
 	default:
-		send(w.win, "orderFrontRegardless")
+		w.orderFrontRegardless()
 	}
 	w.attach()
 	w.orderChildrenLater()
@@ -339,9 +339,10 @@ func (w *window) releaseChildren() {
 
 // orderWindowRelativeTo overrides orderWindow:relativeTo: of the class
 // named, which AppKit orders a window in or out with whatever orders it:
-// orderFront:, makeKeyAndOrderFront:, orderFrontRegardless, orderBack:,
-// a click, the Dock, Mission Control, assistive technology raising it. A
-// window ordered in orders its child windows above it again once AppKit
+// orderFront:, makeKeyAndOrderFront:, orderBack:, a click, the Dock,
+// Mission Control, assistive technology raising it. orderFrontRegardless
+// does not come through it, so orderFrontRegardless (the method) does
+// what it does after. A window ordered in orders its child windows above it again once AppKit
 // is done, for the key window too, which tells nothing else as it comes
 // in front of its children. The orderings of the children themselves,
 // while orderingChildren, order nothing more.
@@ -353,20 +354,33 @@ func orderWindowRelativeTo(className string) func(self id, cmd objc.SEL, place, 
 		if b == nil || place == out {
 			return
 		}
-		w := b.byNSWindow[self]
-		if w == nil {
-			return
+		if w := b.byNSWindow[self]; w != nil {
+			w.orderedIn()
 		}
-		if w.orderedOut {
-			// Shown again after Hide. A window that AppKit had not told
-			// out of sight yet shows now; else it tells as it shows.
-			w.orderedOut = false
-			if s := w.surface; s != nil && s.visible() {
-				s.send(platform.SurfaceEvent{Kind: platform.SurfaceShown})
-			}
+	}
+}
+
+// orderFrontRegardless orders w in front without making it key or
+// activating the app, as ShowInactive does, and keeps up with it as
+// orderWindowRelativeTo does for the orderings that come through it: a
+// window Hide ordered out tells its surface it shows again, else it
+// draws no frame while it shows.
+func (w *window) orderFrontRegardless() {
+	send(w.win, "orderFrontRegardless")
+	w.orderedIn()
+}
+
+// orderedIn keeps up with w ordered in.
+func (w *window) orderedIn() {
+	if w.orderedOut {
+		// Shown again after Hide. A window that AppKit had not told
+		// out of sight yet shows now; else it tells as it shows.
+		w.orderedOut = false
+		if s := w.surface; s != nil && s.visible() {
+			s.send(platform.SurfaceEvent{Kind: platform.SurfaceShown})
 		}
-		if !b.orderingChildren {
-			w.orderChildrenLater()
-		}
+	}
+	if !w.b.orderingChildren {
+		w.orderChildrenLater()
 	}
 }
