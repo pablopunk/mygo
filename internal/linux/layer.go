@@ -211,11 +211,22 @@ func (w *window) centerLayer() {
 	w.layerAt = nil
 }
 
-// setLayerBounds places and sizes a layer surface.
+// setLayerBounds places and sizes a layer surface. A surface the compositor
+// centers stays centered when only its size changes, as SetSize asks with
+// the position Bounds reports: anchoring it there would pin its top-left
+// corner, and it would grow to the right and down, off its output.
 func (w *window) setLayerBounds(r platform.Rect) {
 	width, height := w.constrain(int32(r.Width), int32(r.Height))
-	w.placeLayer(r.X, r.Y)
+	if !layerStaysCentered(w.layerAt, w.layerBounds(), r) {
+		w.placeLayer(r.X, r.Y)
+	}
 	w.sizeLayer(width, height)
+}
+
+// layerStaysCentered tells whether bounds asked for a layer surface keep
+// it centered: it is centered (at is nil) and they leave it where it is.
+func layerStaysCentered(at *platform.Point, now, asked platform.Rect) bool {
+	return at == nil && asked.X == now.X && asked.Y == now.Y
 }
 
 // sizeLayer sizes a layer surface, which gtk-layer-shell sizes as the

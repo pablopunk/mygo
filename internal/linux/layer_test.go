@@ -72,3 +72,22 @@ func TestLayerMode(t *testing.T) {
 		}
 	}
 }
+
+// TestLayerStaysCentered keeps a centered layer surface centered when the
+// bounds asked only resize it, as SetSize asks, and places one that moves
+// or that was placed already.
+func TestLayerStaysCentered(t *testing.T) {
+	now := platform.Rect{X: 440, Y: 265, Width: 720, Height: 470}
+	resized := platform.Rect{X: 440, Y: 265, Width: 1080, Height: 760}
+	if !layerStaysCentered(nil, now, resized) {
+		t.Error("a centered surface resized in place is pinned at its old corner")
+	}
+	moved := resized
+	moved.X += 10
+	if layerStaysCentered(nil, now, moved) {
+		t.Error("a centered surface moved stays centered")
+	}
+	if layerStaysCentered(&platform.Point{X: 440, Y: 265}, now, resized) {
+		t.Error("a placed surface counts as centered")
+	}
+}
