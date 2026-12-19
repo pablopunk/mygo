@@ -47,6 +47,9 @@ type window struct {
 	// shortcuts is the GtkShortcutController of the menus' accelerators
 	// (menu.go).
 	shortcuts ptr
+	// backdropBlur is the CSS class that asks the compositor to blur what
+	// is behind the window (SetVibrancy, vibrancy.go), "" for none.
+	backdropBlur string
 	// roleShortcuts are the shortcuts of items with a role in a window of
 	// native UI, which the content's keys go before, and roleKeys their
 	// keys and modifiers (menu.go). menuSpec is the menu the bar shows.
@@ -343,6 +346,7 @@ func (w *window) newToplevel() {
 	if o.Transparent {
 		gtkWidgetAddCSSClass(w.win, cs("mygo-transparent"))
 	}
+	w.SetVibrancy(o.Vibrancy)
 	if p, ok := o.Parent.(*window); ok && p != nil {
 		gtkWindowSetTransientFor(w.win, p.toplevel().win)
 		if o.Modal {
@@ -1298,7 +1302,6 @@ func (w *window) SetBackgroundColor(c platform.Color) {
 func (w *window) SetOpacity(v float64)            { gtkWidgetSetOpacity(w.win, v) }
 func (w *window) Opacity() float64                { return gtkWidgetGetOpacity(w.win) }
 func (w *window) SetContentProtection(bool)       {}
-func (w *window) SetVibrancy(string)              {}
 func (w *window) SetVibrancyTint(*platform.Color) {}
 func (w *window) SetActiveAppearance(bool)        {}
 

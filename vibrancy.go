@@ -9,7 +9,11 @@ package mygo
 // transient UI (menus, popovers, HUDs, sheets, tooltips, selection,
 // full-screen UI) and Liquid Glass, Mica otherwise. On macOS, Mica and
 // Tabbed use the under-window material and Acrylic the HUD one. Linux has
-// none.
+// none, but with GTK 4.22 or later on a Wayland compositor that blurs
+// (ext-background-effect-v1: Hyprland, KWin) any material has a
+// transparent window blur what is behind it, cut to its CornerRadius; the
+// view still draws its own background there (ui.Context.Vibrancy is
+// false).
 //
 // The system draws the material with what is behind the window: other
 // apps' windows, the desktop. The glass plugin
