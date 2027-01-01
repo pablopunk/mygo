@@ -296,6 +296,7 @@ func (b *Backend) NewWindow(o *platform.WindowOptions, h platform.WindowHandler)
 	connect(w.win, "destroy", cbDestroy, data)
 	connectAfter(w.win, "realize", cbWindowRealize, data)
 	connectAfter(w.win, "map", cbWindowMap, data)
+	connectAfter(w.win, "unmap", cbWindowUnmap, data)
 
 	b.windows[w.id] = w
 	if w.web != 0 {
@@ -1790,7 +1791,7 @@ func (w *window) readDraggedFiles(drop ptr) {
 var (
 	cbCloseRequest, cbDestroy, cbActive, cbSurfaceLayout, cbToplevelState ptr
 	cbComputeSize, cbDecorationLayout, cbCloseLater, cbWebEvent           ptr
-	cbWindowRealize, cbWindowMap, cbSurfaceScale                          ptr
+	cbWindowRealize, cbWindowMap, cbWindowUnmap, cbSurfaceScale           ptr
 )
 
 func field[T any](p ptr, offset uintptr) T { return *at[T](p, offset) }
@@ -1860,6 +1861,12 @@ func initWindowCallbacks() {
 		}
 		if w.shapesInput() {
 			w.applyInputShape()
+		}
+		w.tellOccluded()
+	})
+	cbWindowUnmap = purego.NewCallback(func(widget, data ptr) {
+		if w := b().window(data); w != nil {
+			w.tellOccluded()
 		}
 	})
 	cbSurfaceLayout = purego.NewCallback(func(surface ptr, width, height int32, data ptr) {
@@ -2052,6 +2059,26 @@ func (w *window) xConfigured(synthetic bool) {
 	}
 }
 
+// tellOccluded tells the content as the window goes out of sight and as
+// some of it shows again (Surface.Occluded): hidden, minimized or
+// suspended, and back.
+func (w *window) tellOccluded() {
+	s := w.surface
+	if s == nil || w.closed {
+		return
+	}
+	onScreen := !s.Occluded()
+	if onScreen == s.onScreen {
+		return
+	}
+	s.onScreen = onScreen
+	kind := platform.SurfaceHidden
+	if onScreen {
+		kind = platform.SurfaceShown
+	}
+	s.send(platform.SurfaceEvent{Kind: kind})
+}
+
 // stateChanged takes the window's new GdkToplevelState.
 func (w *window) stateChanged(state uint32) {
 	changed := state ^ w.state
@@ -2063,17 +2090,7 @@ func (w *window) stateChanged(state uint32) {
 			w.h.Restored()
 		}
 	}
-	if changed&(stateIconified|gdkStateSuspended) != 0 {
-		// Nothing of a minimized or suspended window shows
-		// (Surface.Occluded).
-		if s := w.surface; s != nil {
-			kind := platform.SurfaceShown
-			if state&(stateIconified|gdkStateSuspended) != 0 {
-				kind = platform.SurfaceHidden
-			}
-			s.send(platform.SurfaceEvent{Kind: kind})
-		}
-	}
+	w.tellOccluded()
 	if changed&stateMaximized != 0 {
 		if state&stateMaximized != 0 {
 			w.h.Maximized()
