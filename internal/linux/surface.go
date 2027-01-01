@@ -242,6 +242,9 @@ type surface struct {
 	// hidden, which GTK never paints, waits for its idle callback
 	// (drawHidden).
 	drawn, hiddenFrame bool
+	// onScreen is what the content was last told of the window being in
+	// sight (window.tellOccluded).
+	onScreen bool
 	// placeLater tells that the web views move once GTK painted, as a
 	// frame drawn in the snapshot placed them (PlaceWebViews).
 	placeLater bool
@@ -736,9 +739,11 @@ func (s *surface) RefreshRate() float64 {
 }
 
 // Occluded reports whether nothing of the window shows on screen: while it
-// is minimized, or suspended, as a Wayland compositor tells of a window
-// it shows nowhere.
-func (s *surface) Occluded() bool { return s.w.state&(stateIconified|gdkStateSuspended) != 0 }
+// is hidden, whose frame clock GTK may still tick, minimized, or
+// suspended, as a Wayland compositor tells of a window it shows nowhere.
+func (s *surface) Occluded() bool {
+	return !gtkWidgetGetMapped(s.w.win) || s.w.state&(stateIconified|gdkStateSuspended) != 0
+}
 
 // WideGamut reports whether the window's screen shows colors outside the
 // sRGB gamut, which GDK tells nothing of: it composites in sRGB.
